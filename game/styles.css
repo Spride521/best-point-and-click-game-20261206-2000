@@ -1,0 +1,152 @@
+/* The Last Light — hand-painted dusk palette, chunky readable HUD */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  background: #171226;
+  font-family: Georgia, 'Times New Roman', serif;
+  color: #f4e9d2;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+#stage {
+  position: relative;
+  width: 1280px;
+  height: 800px;
+  background: #241d4e;
+  overflow: hidden;
+  box-shadow: 0 0 60px rgba(0, 0, 0, 0.6);
+  user-select: none;
+}
+#scene { display: block; width: 1280px; height: 700px; }
+
+/* ---- hotspots ---- */
+.hotspot { cursor: pointer; outline: none; }
+.hotspot .hs-ring {
+  stroke: #ffd166;
+  stroke-width: 3;
+  stroke-dasharray: 10 7;
+  opacity: 0.55;
+  transition: opacity 0.15s ease;
+  pointer-events: none;
+}
+.hotspot:hover .hs-ring, .hotspot:focus .hs-ring, .hotspot.keyboard-focus .hs-ring {
+  opacity: 1;
+  stroke-width: 4;
+  animation: ringspin 6s linear infinite;
+}
+@keyframes ringspin { to { stroke-dashoffset: -68; } }
+.hotspot .hs-label {
+  font-family: Georgia, serif;
+  font-size: 17px;
+  font-weight: bold;
+  fill: #fff3d6;
+  paint-order: stroke;
+  stroke: rgba(30, 18, 40, 0.9);
+  stroke-width: 5;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.hotspot:hover .hs-label, .hotspot:focus .hs-label { fill: #ffd166; }
+.hotspot.used { opacity: 0.35; }
+.hotspot.used .hs-ring { stroke-dasharray: none; opacity: 0.25; }
+
+/* ---- top bar ---- */
+#topbar {
+  position: absolute; top: 0; left: 0; right: 0; height: 52px;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 0 16px;
+  background: linear-gradient(rgba(20, 12, 34, 0.85), rgba(20, 12, 34, 0));
+  pointer-events: none;
+}
+#title-block { display: flex; align-items: baseline; gap: 14px; }
+#game-title {
+  font-size: 22px; font-weight: bold; letter-spacing: 3px; color: #ffd166;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+}
+#objective { font-size: 15px; font-style: italic; color: #f4e9d2; text-shadow: 0 1px 4px rgba(0,0,0,0.8); }
+#top-actions { display: flex; gap: 8px; align-items: center; pointer-events: auto; }
+#clock { font-size: 16px; color: #ffe9a8; min-width: 52px; text-align: right; font-variant-numeric: tabular-nums; }
+button {
+  font-family: Georgia, serif; font-size: 15px; cursor: pointer;
+  background: rgba(38, 26, 58, 0.9); color: #ffe9a8;
+  border: 2px solid #ffd166; border-radius: 8px; padding: 6px 12px;
+}
+button:hover, button:focus { background: #ffd166; color: #241d4e; outline: none; }
+
+/* ---- bottom HUD ---- */
+#hud {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 100px;
+  display: flex; gap: 12px; padding: 8px 14px;
+  background: linear-gradient(rgba(24, 16, 40, 0.92), rgba(24, 16, 40, 0.97));
+  border-top: 3px solid #6b4a3f;
+}
+#dialogue-box { flex: 1; min-width: 0; position: relative; }
+#speaker {
+  font-size: 14px; font-weight: bold; letter-spacing: 1px; color: #ffd166;
+  text-transform: uppercase; margin-bottom: 2px;
+}
+#dialogue-line { font-size: 18px; line-height: 1.35; color: #fdf6e3; }
+#dialogue-line .action { color: #9fd8c9; font-style: italic; }
+#dialogue-hint { font-size: 13px; color: #b9a8c9; margin-top: 3px; font-style: italic; }
+#dialogue-choices { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+#dialogue-choices button { font-size: 14px; padding: 4px 10px; border-color: #9fd8c9; color: #c9efe6; }
+#dialogue-choices button:hover { background: #9fd8c9; color: #1d3348; }
+
+#inventory {
+  width: 330px; flex: none;
+  background: rgba(58, 42, 74, 0.85);
+  border: 2px solid #8a6a4a; border-radius: 10px;
+  padding: 5px 10px 3px;
+}
+#inventory-title { font-size: 13px; letter-spacing: 2px; color: #ffd166; text-transform: uppercase; }
+#inventory-slots { display: flex; gap: 8px; margin-top: 3px; min-height: 38px; }
+.inv-slot {
+  width: 64px; height: 38px; border-radius: 8px;
+  background: rgba(24, 16, 40, 0.8); border: 2px dashed #6b5578;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  cursor: default; position: relative;
+}
+.inv-slot.filled { border-style: solid; border-color: #ffd166; cursor: pointer; }
+.inv-slot.filled:hover { background: rgba(255, 209, 102, 0.2); }
+.inv-slot.selected { background: #ffd166; border-color: #fff3d6; box-shadow: 0 0 12px #ffd166; }
+.inv-slot.selected .inv-name { color: #241d4e; }
+.inv-slot svg { width: 26px; height: 26px; }
+.inv-name { font-size: 11px; color: #f4e9d2; line-height: 1; margin-top: 1px; }
+.inv-empty { font-size: 13px; color: #8a7a9e; font-style: italic; align-self: center; padding-left: 6px; }
+#inventory-hint { font-size: 11px; color: #b9a8c9; margin-top: 2px; font-style: italic; }
+
+/* ---- tooltip ---- */
+#tooltip {
+  position: absolute; z-index: 20; pointer-events: none;
+  background: rgba(24, 16, 40, 0.95); color: #ffe9a8;
+  border: 1px solid #ffd166; border-radius: 6px;
+  font-size: 14px; padding: 4px 9px; white-space: nowrap;
+  transform: translate(14px, 14px);
+}
+
+/* ---- overlays ---- */
+.overlay {
+  position: absolute; inset: 0; z-index: 30;
+  background: rgba(16, 10, 30, 0.72);
+  display: flex; align-items: center; justify-content: center;
+}
+.overlay[hidden] { display: none; }
+.panel {
+  width: 640px; max-width: 88%;
+  background: linear-gradient(160deg, #2c2144, #1d1533);
+  border: 3px solid #ffd166; border-radius: 16px;
+  padding: 30px 36px; text-align: center;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+}
+.panel-kicker { letter-spacing: 4px; font-size: 14px; color: #9fd8c9; }
+.panel h1 { font-size: 44px; color: #ffd166; margin: 8px 0 12px; line-height: 1.1; }
+.panel h2 { font-size: 30px; color: #ffd166; margin-bottom: 14px; }
+.panel-story { font-size: 18px; line-height: 1.5; color: #f4e9d2; margin-bottom: 16px; }
+.panel-how { text-align: left; font-size: 16px; line-height: 1.55; margin: 0 auto 20px; width: 520px; max-width: 100%; }
+.panel-how li { margin-bottom: 6px; }
+.panel-how b { color: #ffd166; }
+.panel button { font-size: 19px; padding: 10px 26px; }
+.panel-stats { font-size: 16px; color: #9fd8c9; margin-bottom: 18px; }
+.panel-foot { margin-top: 16px; font-size: 13px; color: #8a7a9e; font-style: italic; }
+#ending-screen .panel { border-color: #ffe9a8; }
