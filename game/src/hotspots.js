@@ -19,7 +19,6 @@ export class Hotspots {
     this.onActivate = onActivate; // (id, heldItemId | null) => void
     this.elements = new Map();
     this.tooltip = document.getElementById('tooltip');
-    this.focusIndex = 0;
     for (const id of HOTSPOT_ORDER) {
       const el = document.querySelector(`.hotspot[data-hotspot="${id}"]`);
       if (!el) continue;
@@ -52,21 +51,21 @@ export class Hotspots {
   moveTooltip(e) {
     if (this.tooltip.hidden) return;
     const stage = document.getElementById('stage').getBoundingClientRect();
-    this.tooltip.style.left = `${e.clientX - stage.left}px`;
-    this.tooltip.style.top = `${e.clientY - stage.top}px`;
+    // The tooltip lives inside the stage, so pointer coords (viewport space,
+    // scaled with the stage) must be un-scaled back to stage space.
+    const scale = stage.width / 1280;
+    this.tooltip.style.left = `${(e.clientX - stage.left) / scale}px`;
+    this.tooltip.style.top = `${(e.clientY - stage.top) / scale}px`;
   }
 
   hideTooltip() { this.tooltip.hidden = true; }
 
-  // Keyboard: Tab order is the DOM order; this focuses the next hotspot.
-  focusNext() {
-    this.focusIndex = (this.focusIndex + 1) % HOTSPOT_ORDER.length;
-    const el = this.elements.get(HOTSPOT_ORDER[this.focusIndex]);
-    if (el) {
-      el.focus();
-      el.classList.add('keyboard-focus');
-      setTimeout(() => el.classList.remove('keyboard-focus'), 900);
-    }
+  // Focus one hotspot by id (used when play starts, so keyboard players land
+  // in the scene). Tab order itself is the natural DOM order — nothing here
+  // intercepts Tab any more.
+  focus(id) {
+    const el = this.elements.get(id);
+    if (el) el.focus();
   }
 
   // Mark a hotspot as spent (taken / solved) so it fades in the scene.

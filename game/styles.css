@@ -9,6 +9,7 @@ body {
   justify-content: center;
   align-items: flex-start;
 }
+#stage-wrap { position: relative; }
 #stage {
   position: relative;
   width: 1280px;
@@ -17,6 +18,7 @@ body {
   overflow: hidden;
   box-shadow: 0 0 60px rgba(0, 0, 0, 0.6);
   user-select: none;
+  transform-origin: top left; /* fitStage() scales the whole stage to the viewport */
 }
 #scene { display: block; width: 1280px; height: 700px; }
 
@@ -49,6 +51,9 @@ body {
 }
 .hotspot:hover .hs-label, .hotspot:focus .hs-label { fill: #ffd166; }
 .hotspot.used { opacity: 0.35; }
+/* Cover (?shot=play) only: calm the two flavour labels so seven rings read clean. */
+.shot-play .hotspot[data-hotspot="toolbox"] .hs-label,
+.shot-play .hotspot[data-hotspot="tidepool"] .hs-label { display: none; }
 .hotspot.used .hs-ring { stroke-dasharray: none; opacity: 0.25; }
 
 /* ---- top bar ---- */
@@ -109,6 +114,7 @@ button:hover, button:focus { background: #ffd166; color: #241d4e; outline: none;
 }
 .inv-slot.filled { border-style: solid; border-color: #ffd166; cursor: pointer; }
 .inv-slot.filled:hover { background: rgba(255, 209, 102, 0.2); }
+.inv-slot:focus { outline: 2px solid #ffd166; outline-offset: 1px; }
 .inv-slot.selected { background: #ffd166; border-color: #fff3d6; box-shadow: 0 0 12px #ffd166; }
 .inv-slot.selected .inv-name { color: #241d4e; }
 .inv-slot svg { width: 26px; height: 26px; }
@@ -147,6 +153,8 @@ button:hover, button:focus { background: #ffd166; color: #241d4e; outline: none;
 .panel-how li { margin-bottom: 6px; }
 .panel-how b { color: #ffd166; }
 .panel button { font-size: 19px; padding: 10px 26px; }
+/* Panels are focused programmatically when an overlay opens; no ring needed. */
+.panel:focus { outline: none; }
 .panel-stats { font-size: 16px; color: #9fd8c9; margin-bottom: 18px; }
 .panel-foot { margin-top: 16px; font-size: 13px; color: #8a7a9e; font-style: italic; }
 #ending-screen .panel { border-color: #ffe9a8; }

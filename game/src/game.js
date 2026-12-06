@@ -24,6 +24,8 @@ class Game {
         doorOpen: false,
         lampOiled: false,
         lampLit: false,
+        oilTaken: false, // per-pickup memory: oiling the lamp must not
+        matchesTaken: false, // make the spent pickup collectible again
       },
       bramLine: 0, // which line of the current Bram script we are on
     };
@@ -33,13 +35,26 @@ class Game {
     this.refreshInventory();
     this.tickClock();
     setInterval(() => this.tickClock(), 1000);
+    this.fitStage();
+    window.addEventListener('resize', () => this.fitStage());
+  }
+
+  // Scale the whole 1280x800 stage to fit the viewport, scene and hit areas
+  // together. At 1280x800 or larger the scale is 1, so screenshots are
+  // unaffected; narrower viewports shrink the stage instead of clipping it.
+  fitStage() {
+    const scale = Math.min(window.innerWidth / 1280, window.innerHeight / 800, 1);
+    $('stage').style.transform = `scale(${scale})`;
+    const wrap = $('stage-wrap');
+    wrap.style.width = `${1280 * scale}px`;
+    wrap.style.height = `${800 * scale}px`;
   }
 
   // ---------- chrome: title / help / sound / restart ----------
   bindChrome() {
     $('btn-start').addEventListener('click', () => this.startGame());
-    $('btn-help').addEventListener('click', () => { sfx.playClick(); $('help-screen').hidden = false; });
-    $('btn-close-help').addEventListener('click', () => { sfx.playClick(); $('help-screen').hidden = true; });
+    $('btn-help').addEventListener('click', () => this.openHelp());
+    $('btn-close-help').addEventListener('click', () => this.closeHelp());
     $('btn-again').addEventListener('click', () => this.restart());
     $('btn-sound').addEventListener('click', () => {
       const muted = sfx.toggleMute();
@@ -49,21 +64,54 @@ class Game {
     document.addEventListener('pointerdown', () => sfx.startSea(), { once: true });
   }
 
+  // ---------- overlays: focus moves in, background leaves the tab order ----------
+  setBackgroundInert(on) {
+    for (const id of ['scene', 'topbar', 'hud']) {
+      const el = $(id);
+      if (on) el.setAttribute('inert', '');
+      else el.removeAttribute('inert');
+    }
+    // `inert` on the SVG does not take its <g> hotspots out of the tab order
+    // in Chromium, so their tabindex is managed directly while an overlay
+    // is open. Programmatic focus (startGame / restart) still works on
+    // tabindex="-1" elements, and it runs after the overlay closes anyway.
+    document.querySelectorAll('.hotspot').forEach((el) => {
+      el.setAttribute('tabindex', on ? '-1' : '0');
+    });
+  }
+
+  openOverlay(id) {
+    this.lastTrigger = document.activeElement;
+    $(id).hidden = false;
+    this.setBackgroundInert(true);
+    const panel = $(id).querySelector('.panel');
+    if (panel) panel.focus();
+  }
+
+  closeOverlay(id) {
+    $(id).hidden = true;
+    this.setBackgroundInert(false);
+    if (this.lastTrigger && document.contains(this.lastTrigger)) this.lastTrigger.focus();
+  }
+
+  openHelp() { sfx.playClick(); this.openOverlay('help-screen'); }
+  closeHelp() { sfx.playClick(); this.closeOverlay('help-screen'); }
+
   bindKeyboard() {
     document.addEventListener('keydown', (e) => {
       if (e.key === 'h' || e.key === 'H') {
-        $('help-screen').hidden = !$('help-screen').hidden;
+        // Tab is deliberately NOT intercepted: the natural tab order reaches
+        // every control (hotspots, dialogue choices, satchel, Sound, Help).
+        if ($('help-screen').hidden) this.openHelp();
+        else this.closeHelp();
       } else if (e.key === 'm' || e.key === 'M') {
         const muted = sfx.toggleMute();
         $('btn-sound').textContent = muted ? '♪ Muted' : '♪ Sound on';
-      } else if (e.key === 'Tab' && this.state.started && !this.state.won) {
-        e.preventDefault();
-        this.hotspots.focusNext();
       } else if (/^[1-4]$/.test(e.key)) {
         const id = this.state.inventory.items[Number(e.key) - 1];
         if (id) this.selectItem(id);
       } else if (e.key === 'Escape') {
-        $('help-screen').hidden = true;
+        if (!$('help-screen').hidden) this.closeHelp();
         this.state.inventory.clearSelection();
         this.refreshInventory();
       }
@@ -76,6 +124,7 @@ class Game {
     this.state.started = true;
     this.state.startTime = Date.now();
     this.hideTitle();
+    this.hotspots.focus('lamp');
     this.say('Wren', WREN_LINES.intro.text);
   }
 
@@ -87,7 +136,7 @@ class Game {
       startTime: Date.now(),
       steps: 0,
       inventory: new Inventory(),
-      flags: { metBram: false, watchFound: false, watchGiven: false, doorOpen: false, lampOiled: false, lampLit: false },
+      flags: { metBram: false, watchFound: false, watchGiven: false, doorOpen: false, lampOiled: false, lampLit: false, oilTaken: false, matchesTaken: false },
       bramLine: 0,
     };
     $('ending-screen').hidden = true;
@@ -97,15 +146,29 @@ class Game {
     $('lamp-halo').setAttribute('opacity', '0');
     $('lamp-beam').setAttribute('opacity', '0');
     $('lamp-glass').setAttribute('fill', '#454a68');
+    // restore the art the last run changed: the door back shut, the supplies
+    // back on the crate at full strength, so the opening scene matches a new game
+    const door = document.querySelector('#hs-door-art path');
+    door.setAttribute('fill', '#6b4423');
+    door.removeAttribute('transform');
+    document.getElementById('hs-oilcan-art').style.opacity = '';
+    document.getElementById('hs-matchbox-art').style.opacity = '';
     $('dialogue-choices').innerHTML = '';
+    this.hotspots.focus('lamp');
     this.say('Wren', WREN_LINES.intro.text);
     this.updateObjective('Light the great lamp before the storm');
     this.refreshInventory();
     sfx.playClick();
   }
 
-  showTitle() { $('title-screen').hidden = false; this.state.started = false; }
-  hideTitle() { $('title-screen').hidden = true; }
+  showTitle() {
+    $('title-screen').hidden = false;
+    this.state.started = false;
+    this.setBackgroundInert(true);
+    const panel = $('title-screen').querySelector('.panel');
+    if (panel) panel.focus();
+  }
+  hideTitle() { $('title-screen').hidden = true; this.setBackgroundInert(false); }
 
   // ---------- dialogue ----------
   say(speaker, text, kind = '') {
@@ -128,6 +191,20 @@ class Game {
       b.addEventListener('click', () => { box.innerHTML = ''; c.onPick(); });
       box.appendChild(b);
     }
+  }
+
+  clearChoices() { $('dialogue-choices').innerHTML = ''; }
+
+  // The objective as the flags say it should be right now — used when an old
+  // choice is picked late, so it can never rewind the objective backwards.
+  currentObjective() {
+    const f = this.state.flags;
+    if (f.lampLit) return 'The light is back — Gull Rock is safe';
+    if (f.lampOiled) return 'Light the lamp — use the matches on it';
+    if (f.doorOpen) return 'Oil the great lamp';
+    if (f.watchGiven) return 'Unlock the lamp room door with the brass key';
+    if (f.watchFound) return 'Return the pocket watch to Bram';
+    return 'Light the great lamp before the storm';
   }
 
   updateObjective(text) { $('objective').textContent = `Objective: ${text}`; }
@@ -158,6 +235,8 @@ class Game {
   // ---------- hotspot logic: the puzzle chain ----------
   onHotspot(id, held) {
     if (!this.state.started || this.state.won) return;
+    // Leaving the conversation: any dialogue choice on screen is stale now.
+    if (id !== 'sailor') this.clearChoices();
     this.state.steps++;
     if (held) { this.useItemOn(id, held); return; }
     switch (id) {
@@ -175,7 +254,12 @@ class Game {
   }
 
   takeOil() {
-    if (this.state.inventory.has('oil')) return;
+    if (this.state.flags.oilTaken) {
+      sfx.playClick();
+      this.say('Wren', WREN_LINES.oilAlready.text);
+      return;
+    }
+    this.state.flags.oilTaken = true;
     this.state.inventory.add('oil');
     this.hotspots.markUsed('oilcan');
     document.getElementById('hs-oilcan-art').style.opacity = '0.25';
@@ -185,7 +269,12 @@ class Game {
   }
 
   takeMatches() {
-    if (this.state.inventory.has('matches')) return;
+    if (this.state.flags.matchesTaken) {
+      sfx.playClick();
+      this.say('Wren', WREN_LINES.matchesAlready.text);
+      return;
+    }
+    this.state.flags.matchesTaken = true;
     this.state.inventory.add('matches');
     this.hotspots.markUsed('matchbox');
     document.getElementById('hs-matchbox-art').style.opacity = '0.25';
@@ -212,6 +301,8 @@ class Game {
   talkToBram() {
     sfx.playTalk();
     const f = this.state.flags;
+    // Any choice left on screen from an earlier exchange is stale.
+    this.clearChoices();
     // handing the watch over is a choice, offered whenever the player holds it
     if (f.watchFound && !f.watchGiven) {
       this.say('Bram', BRAM_LINES.hasWatch[0].text);
@@ -253,11 +344,15 @@ class Game {
     this.state.inventory.add('key');
     sfx.playUse();
     this.say('Bram', BRAM_LINES.watchGiven[0].text);
+    // The objective moves the moment the key is awarded — it no longer waits
+    // for the player to pick the follow-up choice.
+    this.updateObjective('Unlock the lamp room door with the brass key');
     this.showChoices([{
       label: '“The key, then?” ▸',
       onPick: () => {
         this.say('Bram', BRAM_LINES.watchGiven[1].text);
-        this.updateObjective('Unlock the lamp room door with the brass key');
+        // State-aware: a late pick can never rewind the objective backwards.
+        this.updateObjective(this.currentObjective());
       },
     }]);
     this.refreshInventory();
@@ -360,7 +455,9 @@ class Game {
   }
 
   oilLampVisual() {
-    $('lamp-glass').setAttribute('fill', '#ffcf5e');
+    // Oiled, not lit: a dull oily amber sheen. The bright gold (#fff3c4) plus
+    // halo and beam are reserved for the lit lamp, so the two states read apart.
+    $('lamp-glass').setAttribute('fill', '#a8894a');
   }
 
   lightLampVisual() {
@@ -386,8 +483,8 @@ class Game {
     const mm = String(Math.floor(secs / 60)).padStart(2, '0');
     const ss = String(secs % 60).padStart(2, '0');
     $('ending-stats').textContent = `Lit in ${mm}:${ss} · ${this.state.steps} clicks · Bram's watch returned, door unlocked, lamp oiled and lit.`;
-    $('ending-screen').hidden = false;
     this.updateObjective('The light is back — Gull Rock is safe');
+    this.openOverlay('ending-screen');
   }
 }
 

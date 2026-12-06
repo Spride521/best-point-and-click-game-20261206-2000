@@ -8,7 +8,9 @@ export function isMuted() { return muted; }
 
 export function toggleMute() {
   muted = !muted;
-  if (seaNodes) seaNodes.gain.gain.value = muted ? 0 : 0.05;
+  // Mute lives on its own gain stage AFTER the sea LFO, so the LFO keeps
+  // modulating the sea gain but nothing reaches the speakers while muted.
+  if (seaNodes) seaNodes.muteGain.gain.value = muted ? 0 : 1;
   return muted;
 }
 
@@ -78,14 +80,18 @@ export function startSea() {
   filter.type = 'lowpass';
   filter.frequency.value = 420;
   const gain = c.createGain();
-  gain.gain.value = muted ? 0 : 0.05;
+  gain.gain.value = 0.05;
   const lfo = c.createOscillator();
   lfo.frequency.value = 0.12;
   const lfoGain = c.createGain();
   lfoGain.gain.value = 0.025;
   lfo.connect(lfoGain).connect(gain.gain);
-  src.connect(filter).connect(gain).connect(c.destination);
+  // Mute stage: sits after the LFO-modulated gain, so muting silences the
+  // sea completely instead of fighting the modulation.
+  const muteGain = c.createGain();
+  muteGain.gain.value = muted ? 0 : 1;
+  src.connect(filter).connect(gain).connect(muteGain).connect(c.destination);
   src.start();
   lfo.start();
-  seaNodes = { gain };
+  seaNodes = { gain, muteGain };
 }
